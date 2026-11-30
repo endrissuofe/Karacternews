@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
     loadPaths: ['./node_modules/@payloadcms/ui/dist/scss/'],
   },
   images: {
+    // Serve original files instead of resizing through Vercel. The Hobby
+    // plan includes 5,000 image transformations and cannot buy more; once
+    // they ran out every /_next/image request returned 402 and all
+    // pictures on the site broke. Follow-up: serve Payload's own generated
+    // sizes so phones get smaller files without Vercel's optimizer.
+    unoptimized: true,
     localPatterns: [
       {
         pathname: '/api/media/file/**',
