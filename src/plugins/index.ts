@@ -54,6 +54,29 @@ if (!r2Configured && process.env.REQUIRE_R2 === 'true') {
   )
 }
 
+// Public address of the R2 bucket (a Cloudflare custom domain, e.g.
+// https://media.karaktermedia.com). When set, media and audio links point
+// straight at R2, so browsers fetch files from Cloudflare and no Vercel
+// function runs per image. Serving them through /api/media/file/* used most
+// of the Hobby plan's 4 hours of function CPU. Unset (dev, CI) keeps the
+// Payload-served route.
+const mediaPublicUrl = process.env.MEDIA_PUBLIC_URL?.replace(/\/+$/, '')
+
+// Object keys are `<prefix>/<filename>`, matching how the adapter stores
+// them (doc prefix, falling back to the collection prefix).
+const publicFileURL =
+  (collectionPrefix: string) =>
+  ({ filename, prefix }: { filename: string; prefix?: string }): string =>
+    `${mediaPublicUrl}/${prefix || collectionPrefix}/${encodeURIComponent(filename)}`
+
+const publicAccess = (collectionPrefix: string) =>
+  mediaPublicUrl
+    ? {
+        disablePayloadAccessControl: true as const,
+        generateFileURL: publicFileURL(collectionPrefix),
+      }
+    : {}
+
 const storagePlugins: Plugin[] = r2Configured
   ? [
       s3Storage({
@@ -64,9 +87,11 @@ const storagePlugins: Plugin[] = r2Configured
         collections: {
           media: {
             prefix: 'media',
+            ...publicAccess('media'),
           },
           'podcast-audio': {
             prefix: 'podcast-audio',
+            ...publicAccess('podcast-audio'),
           },
         },
         bucket: process.env.R2_BUCKET || '',
