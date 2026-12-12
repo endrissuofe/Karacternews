@@ -155,6 +155,23 @@ export const Articles: CollectionConfig<'articles'> = {
             }),
             MetaTitleField({
               hasGenerateFn: true,
+              overrides: {
+                // The plugin's field component shows the label but not
+                // admin.description, so the guidance lives in the label.
+                // Keyword lists are ignored on the site (searchTitle.ts).
+                label:
+                  'Search headline shown in Google: a headline under 60 characters, not keywords. Leave empty to use the article title.',
+                // Keep the plugin's component (Auto-generate button, length
+                // counter): `overrides` replaces the whole admin object.
+                admin: {
+                  components: {
+                    Field: {
+                      clientProps: { hasGenerateTitleFn: true },
+                      path: '@payloadcms/plugin-seo/client#MetaTitleComponent',
+                    },
+                  },
+                },
+              },
             }),
             MetaImageField({
               relationTo: 'media',
