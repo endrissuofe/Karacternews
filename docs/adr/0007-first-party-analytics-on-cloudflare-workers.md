@@ -31,6 +31,13 @@ month (the team had already used ~75% before media moved to R2). At an
 estimated ~50 ms per render, 400k renders is ~5.5 hours. Analytics written
 through Vercel functions would add another run per event on top.
 
+The owner also set the strategy on 2026-12-12: **Vercel is a growth-phase
+host.** Its job is to build traffic and visibility cheaply; the ultimate
+goal is income from the site, and the site leaves Vercel once traffic
+justifies it, and in any case before the first ad (Hobby forbids
+commercial use, ADR-0006). Analytics must therefore outlive the Vercel
+period, and is what tells the owner when the traffic is there.
+
 ## Decision
 
 Build first-party, cookieless analytics outside Vercel, and cache article
@@ -55,7 +62,12 @@ pages:
    read depth, engaged time and tracked clicks.
 5. **Dashboard:** a custom view inside Payload `/admin`, reading from the
    Worker's authenticated stats API on the server.
-6. **Article pages cached:** ISR with a short revalidate (60 s) plus the
+6. **Portable by design:** nothing runs on Vercel. The tracker posts to a
+   configurable endpoint (`NEXT_PUBLIC_STATS_URL`), so the site can move
+   hosts without touching analytics, and the collector can later be swapped
+   for a self-hosted one without touching the site. Daily totals are plain
+   SQL rows that can be exported at any time.
+7. **Article pages cached:** ISR with a short revalidate (60 s) plus the
    existing on-publish revalidation, so a view no longer costs a Vercel
    function run. The per-render `incrementViewCount` is removed; Trending is
    fed from analytics instead.
@@ -81,9 +93,11 @@ pages:
   contract is plain SQL over daily rows.
 - Cached article pages show edits within ~60 s instead of instantly (on
   publish, revalidation is immediate).
-- Reaching 400k views also needs Vercel **Pro before any ads go live**
-  (ADR-0006: Hobby forbids commercial use). Caching keeps the site inside
-  Hobby's CPU limit until then.
+- Before any ads go live the site must leave Vercel Hobby, either for its
+  own VPS (the `infra/` Docker stack is kept for this) or for Vercel Pro.
+  That choice is the owner's at the time. The analytics carries over
+  unchanged either way, and caching keeps the site inside Hobby's CPU limit
+  until then.
 
 ## Alternatives considered
 
