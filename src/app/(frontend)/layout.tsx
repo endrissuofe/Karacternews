@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 import { cn } from '@/utilities/ui'
-import { IBM_Plex_Mono, Oswald, Source_Serif_4 } from 'next/font/google'
+import localFont from 'next/font/local'
 import React from 'react'
 
 import { AdminBar } from '@/components/AdminBar'
@@ -17,25 +17,28 @@ import { draftMode } from 'next/headers'
 import './globals.css'
 import { getServerSideURL } from '@/utilities/getURL'
 
-const oswald = Oswald({
+// Self-hosted (CLAUDE.md §11): next/font/google downloaded these at build
+// time, and Vercel's build network started failing those requests, which
+// blocked every deploy. Latin subsets; see ./fonts/README.md.
+const oswald = localFont({
   display: 'swap',
-  subsets: ['latin'],
+  src: [{ path: './fonts/oswald-latin-500-700.woff2', weight: '500 700', style: 'normal' }],
   variable: '--font-oswald',
-  weight: ['500', '600', '700'],
 })
 
-const sourceSerif = Source_Serif_4({
+const sourceSerif = localFont({
   display: 'swap',
-  subsets: ['latin'],
+  src: [{ path: './fonts/source-serif-4-latin-400-600.woff2', weight: '400 600', style: 'normal' }],
   variable: '--font-source-serif',
-  weight: ['400', '600'],
 })
 
-const plexMono = IBM_Plex_Mono({
+const plexMono = localFont({
   display: 'swap',
-  subsets: ['latin'],
+  src: [
+    { path: './fonts/ibm-plex-mono-500-latin.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/ibm-plex-mono-600-latin.woff2', weight: '600', style: 'normal' },
+  ],
   variable: '--font-plex-mono',
-  weight: ['500', '600'],
 })
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
