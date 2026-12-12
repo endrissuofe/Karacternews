@@ -1,10 +1,10 @@
 import type { Article, Media, User } from '../payload-types'
 
-import { getServerSideURL } from './getURL'
+import { absoluteUrl, getServerSideURL } from './getURL'
 
 const imageURL = (image?: Media | number | string | null) => {
   if (image && typeof image === 'object' && 'url' in image && image.url) {
-    return `${getServerSideURL()}${image.url}`
+    return absoluteUrl(image.url)
   }
   return undefined
 }

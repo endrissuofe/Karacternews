@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
+import { convertImageToJpeg } from '../hooks/convertImageToJpeg'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -22,6 +23,9 @@ export const Media: CollectionConfig = {
     delete: authenticated,
     read: anyone,
     update: authenticated,
+  },
+  hooks: {
+    beforeOperation: [convertImageToJpeg],
   },
   fields: [
     {
@@ -42,7 +46,12 @@ export const Media: CollectionConfig = {
   upload: {
     // Upload to the public/media directory in Next.js making them publicly accessible even outside of Payload
     staticDir: path.resolve(dirname, '../../public/media'),
-    adminThumbnail: 'thumbnail',
+    // A function rather than 'thumbnail', so the admin uses the size's own
+    // URL (R2 when MEDIA_PUBLIC_URL is set) instead of /api/media/file/*.
+    adminThumbnail: ({ doc }) => {
+      const sizes = doc.sizes as { thumbnail?: { url?: string | null } } | undefined
+      return sizes?.thumbnail?.url || (doc.url as string | undefined) || null
+    },
     focalPoint: true,
     imageSizes: [
       {
@@ -81,7 +90,8 @@ export const Media: CollectionConfig = {
         width: 1200,
         height: 630,
         crop: 'center',
-        formatOptions: { format: 'webp' },
+        // JPEG, not WebP: WhatsApp link previews handle WebP unreliably.
+        formatOptions: { format: 'jpeg', options: { quality: 85 } },
       },
     ],
   },
