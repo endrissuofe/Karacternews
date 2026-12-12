@@ -1,25 +1,32 @@
-# One-off (Dec 2026): convert the WebP/AVIF media originals that older
-# browsers cannot display to JPEG, using scripts/convert-legacy-media.mjs.
+# One-off media fixes (Dec 2026), via scripts/convert-legacy-media.mjs.
 # Runs here because the current R2 keys live only in Actions secrets and
 # Vercel (rotated 2026-11-26), not on any developer machine.
 #
-# Run it from the Actions tab (or `gh workflow run`):
-#   mode=dry-run   read-only: lists every file it would convert (default)
-#   mode=convert   writes JPEGs to R2 and repoints the media rows; also
-#                  needs confirm=CONVERT. Originals are kept; the rollback
-#                  log is uploaded as an artifact.
+# task=convert-originals  WebP/AVIF originals -> JPEG (done 2026-12-12,
+#                         run 48951509504; re-running finds nothing to do)
+# task=regenerate-og      WebP 1200x630 share images -> JPEG
+#
+# mode=dry-run  read-only: lists every change (default)
+# mode=apply    writes to R2 and the media rows; needs confirm=APPLY.
+#               Old files are kept; the rollback log is uploaded as an
+#               artifact.
 name: Convert legacy media
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: 'dry-run (read-only) or convert (writes)'
+      task:
+        description: 'What to fix'
         type: choice
-        options: [dry-run, convert]
+        options: [convert-originals, regenerate-og]
+        default: regenerate-og
+      mode:
+        description: 'dry-run (read-only) or apply (writes)'
+        type: choice
+        options: [dry-run, apply]
         default: dry-run
       confirm:
-        description: 'Type CONVERT to allow mode=convert'
+        description: 'Type APPLY to allow mode=apply'
         type: string
         default: ''
 
@@ -36,9 +43,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Guard
-        if: inputs.mode == 'convert' && inputs.confirm != 'CONVERT'
+        if: inputs.mode == 'apply' && inputs.confirm != 'APPLY'
         run: |
-          echo "mode=convert needs confirm=CONVERT" >&2
+          echo "mode=apply needs confirm=APPLY" >&2
           exit 1
 
       - uses: actions/checkout@v4
@@ -53,7 +60,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run conversion (${{ inputs.mode }})
+      - name: Run ${{ inputs.task }} (${{ inputs.mode }})
         env:
           DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -62,16 +69,18 @@ jobs:
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           MEDIA_PUBLIC_URL: https://media.karaktermedia.com
           MODE: ${{ inputs.mode }}
+          TASK: ${{ inputs.task }}
         run: |
           args="--log $RUNNER_TEMP/convert-legacy-media.json"
-          if [ "$MODE" = "convert" ]; then args="$args --apply"; fi
+          if [ "$TASK" = "regenerate-og" ]; then args="$args --og"; fi
+          if [ "$MODE" = "apply" ]; then args="$args --apply"; fi
           node scripts/convert-legacy-media.mjs $args
 
       - name: Upload log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: convert-legacy-media-${{ inputs.mode }}-${{ github.run_id }}
+          name: ${{ inputs.task }}-${{ inputs.mode }}-${{ github.run_id }}
           path: ${{ runner.temp }}/convert-legacy-media.json
           if-no-files-found: warn
           retention-days: 90
