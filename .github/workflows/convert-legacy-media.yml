@@ -1,0 +1,77 @@
+# One-off (Dec 2026): convert the WebP/AVIF media originals that older
+# browsers cannot display to JPEG, using scripts/convert-legacy-media.mjs.
+# Runs here because the current R2 keys live only in Actions secrets and
+# Vercel (rotated 2026-11-26), not on any developer machine.
+#
+# Run it from the Actions tab (or `gh workflow run`):
+#   mode=dry-run   read-only: lists every file it would convert (default)
+#   mode=convert   writes JPEGs to R2 and repoints the media rows; also
+#                  needs confirm=CONVERT. Originals are kept; the rollback
+#                  log is uploaded as an artifact.
+name: Convert legacy media
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run (read-only) or convert (writes)'
+        type: choice
+        options: [dry-run, convert]
+        default: dry-run
+      confirm:
+        description: 'Type CONVERT to allow mode=convert'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: convert-legacy-media
+  cancel-in-progress: false
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Guard
+        if: inputs.mode == 'convert' && inputs.confirm != 'CONVERT'
+        run: |
+          echo "mode=convert needs confirm=CONVERT" >&2
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run conversion (${{ inputs.mode }})
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          MEDIA_PUBLIC_URL: https://media.karaktermedia.com
+          MODE: ${{ inputs.mode }}
+        run: |
+          args="--log $RUNNER_TEMP/convert-legacy-media.json"
+          if [ "$MODE" = "convert" ]; then args="$args --apply"; fi
+          node scripts/convert-legacy-media.mjs $args
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: convert-legacy-media-${{ inputs.mode }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/convert-legacy-media.json
+          if-no-files-found: warn
+          retention-days: 90
