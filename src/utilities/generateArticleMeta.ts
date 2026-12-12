@@ -4,6 +4,7 @@ import type { Article, Media } from '../payload-types'
 
 import { mergeOpenGraph } from './mergeOpenGraph'
 import { absoluteUrl, getServerSideURL } from './getURL'
+import { searchTitle } from './searchTitle'
 
 const getImageURL = (image?: Media | number | string | null) => {
   const serverUrl = getServerSideURL()
@@ -25,11 +26,9 @@ export const generateArticleMeta = async (args: {
 
   const ogImage = getImageURL(doc?.seo?.image || doc?.coverImage)
 
-  const title = doc?.seo?.title
-    ? `${doc.seo.title} | Karacter News`
-    : doc?.title
-      ? `${doc.title} | Karacter News`
-      : 'Karacter News'
+  // The editor's SEO title only when it reads like a headline; keyword lists
+  // fall back to the article title (see searchTitle.ts).
+  const title = searchTitle(doc?.seo?.title, doc?.title)
 
   const description = doc?.seo?.description || doc?.excerpt || undefined
 

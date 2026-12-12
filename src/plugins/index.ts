@@ -15,8 +15,11 @@ import { getServerSideURL } from '@/utilities/getURL'
 // for Increment 1 — full-text search is explicitly Increment 3 scope per
 // CLAUDE.md's roadmap. Re-add it there.
 
+// The admin's "Auto-generate" button fills the search headline with the
+// article title. No " | Karacter News" here: generateArticleMeta appends it,
+// so including it showed the brand twice.
 const generateTitle: GenerateTitle<Article | Page> = ({ doc }) => {
-  return doc?.title ? `${doc.title} | Karacter News` : 'Karacter News'
+  return doc?.title || ''
 }
 
 const generateURL: GenerateURL<Article | Page> = ({ doc }) => {
