@@ -1,7 +1,7 @@
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-import { getServerSideURL } from '@/utilities/getURL'
+import { absoluteUrl, getServerSideURL } from '@/utilities/getURL'
 import type { Media, PodcastAudio } from '@/payload-types'
 
 // Podcast RSS per show (CLAUDE.md §7, Increment 5). RSS 2.0 with the
@@ -47,7 +47,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ show: s
   })
 
   const cover = typeof show.coverImage === 'object' ? (show.coverImage as Media) : null
-  const coverUrl = cover?.url ? `${siteUrl}${cover.url}` : ''
+  const coverUrl = absoluteUrl(cover?.url)
   const showUrl = `${siteUrl}/podcasts/${show.slug}`
 
   const items = episodes.docs
@@ -56,7 +56,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ show: s
       if (!audio?.url || !ep.publishedAt) return ''
 
       const epUrl = `${siteUrl}/podcasts/${show.slug}/${ep.slug}`
-      const audioUrl = `${siteUrl}${audio.url}`
+      const audioUrl = absoluteUrl(audio.url)
       const duration = ep.duration ?? audio.duration ?? 0
 
       return `    <item>
