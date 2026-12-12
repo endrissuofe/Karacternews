@@ -25,6 +25,9 @@ const FILLER = /\b(news|updates?|latest)\b/i
  * - a filler word: news, update(s), latest
  * - a significant word repeated ("Delta State killings Asaba killings Uduere
  *   killings")
+ * - keywords separated by double spaces, as some editors type them ("Wole
+ *   Soyinka  Olusegun Obasanjo  2027 Nigerian elections"); checked on the
+ *   raw field, before spaces are collapsed
  * The few genuine headlines this catches ("Senate Passes Tougher Road Safety
  * Bill, Raises Traffic Fines") show the article title instead, which is
  * also a headline.
@@ -46,7 +49,9 @@ export function searchHeadline(
     .replace(/\s+/g, ' ')
     .replace(/^[\s|:\-–—]+|[\s|:\-–—]+$/g, '') // stray separators at either end
     .trim()
-  if (seo && !looksLikeKeywordList(seo)) return seo
+  // Double spaces between words separate keywords; check before collapsing.
+  const spacedKeywords = /\S {2,}\S/.test((seoTitle || '').trim())
+  if (seo && !spacedKeywords && !looksLikeKeywordList(seo)) return seo
   return (title || '').replace(/\s+/g, ' ').trim()
 }
 

@@ -35,5 +35,16 @@ export const redirects: NextConfig['redirects'] = async () => {
       ]
     : []
 
-  return [...mediaRedirects, internetExplorerRedirect]
+  // A news article was once published by mistake as a CMS Page (Pages id 1,
+  // 2026-07-16), duplicating /article/<same slug>. The page is unpublished;
+  // this keeps any indexed or shared link landing on the real article.
+  const strayPageRedirects = [
+    {
+      source: '/trump-to-present-world-cup-trophy-as-spain-argentina-battle-for-glory',
+      destination: '/article/trump-to-present-world-cup-trophy-as-spain-argentina-battle-for-glory',
+      permanent: true,
+    },
+  ]
+
+  return [...mediaRedirects, ...strayPageRedirects, internetExplorerRedirect]
 }
