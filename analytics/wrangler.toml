@@ -1,0 +1,32 @@
+# Karacter first-party analytics collector (ADR-0007).
+# Deployed by .github/workflows/deploy-analytics.yml; see analytics/README.md.
+name = "karacter-analytics"
+main = "src/index.js"
+compatibility_date = "2026-11-24"
+workers_dev = false
+
+# Served on the site's own domain (Cloudflare creates the DNS record).
+routes = [{ pattern = "stats.karaktermedia.com", custom_domain = true }]
+
+[vars]
+SITE_HOST = "karaktermedia.com"
+ALLOWED_ORIGINS = "https://karaktermedia.com,https://www.karaktermedia.com"
+# CF_ACCOUNT_ID is passed at deploy time from the GitHub variable.
+
+[[analytics_engine_datasets]]
+binding = "EVENTS"
+dataset = "karacter_events"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "karacter-analytics"
+database_id = "ba53115e-327c-450d-a0df-8db0dc2fb628"
+migrations_dir = "migrations"
+
+[triggers]
+# 00:20 UTC: roll yesterday up from Analytics Engine into D1.
+crons = ["20 0 * * *"]
+
+# No [observability] / Workers Logs: invocation logs record request
+# metadata, which can include the visitor's IP. ADR-0007 promises no IP is
+# ever stored.

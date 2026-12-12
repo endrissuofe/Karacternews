@@ -1,0 +1,81 @@
+# Deploys the first-party analytics collector (ADR-0007) to Cloudflare:
+# D1 migrations, the Worker at stats.karaktermedia.com, then its secrets.
+# Runs on pushes to main that touch analytics/, or by hand.
+#
+# Needs: secret CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Workers Routes,
+# DNS on karaktermedia.com), variable CLOUDFLARE_ACCOUNT_ID, secrets
+# ANALYTICS_SALT and ANALYTICS_STATS_TOKEN. Optional secret
+# ANALYTICS_AE_READ_TOKEN (Account Analytics: Read only) enables the
+# nightly roll-up and the stats API's live numbers.
+name: Deploy analytics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'analytics/**'
+      - '.github/workflows/deploy-analytics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-analytics
+  cancel-in-progress: false
+
+env:
+  WRANGLER: npx --yes wrangler@4.168.0
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: analytics
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit tests
+        run: node --test test/*.test.mjs
+
+      - name: Apply D1 migrations
+        run: $WRANGLER d1 migrations apply karacter-analytics --remote
+
+      - name: Deploy Worker
+        run: $WRANGLER deploy --var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"
+
+      - name: Set Worker secrets
+        env:
+          SALT: ${{ secrets.ANALYTICS_SALT }}
+          STATS_TOKEN: ${{ secrets.ANALYTICS_STATS_TOKEN }}
+          AE_READ_TOKEN: ${{ secrets.ANALYTICS_AE_READ_TOKEN }}
+        run: |
+          [ -n "$SALT" ] && [ -n "$STATS_TOKEN" ] || { echo "ANALYTICS_SALT / ANALYTICS_STATS_TOKEN missing" >&2; exit 1; }
+          umask 077
+          if [ -n "$AE_READ_TOKEN" ]; then
+            jq -n '{SALT: env.SALT, STATS_TOKEN: env.STATS_TOKEN, AE_READ_TOKEN: env.AE_READ_TOKEN}' > "$RUNNER_TEMP/s.json"
+          else
+            echo "::warning::ANALYTICS_AE_READ_TOKEN not set: collection works, roll-up and live stats return 503"
+            jq -n '{SALT: env.SALT, STATS_TOKEN: env.STATS_TOKEN}' > "$RUNNER_TEMP/s.json"
+          fi
+          $WRANGLER secret bulk "$RUNNER_TEMP/s.json"
+          rm -f "$RUNNER_TEMP/s.json"
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://stats.karaktermedia.com/health || true)
+            [ "$code" = 200 ] && { echo "health 200"; break; }
+            sleep 10
+          done
+          [ "$code" = 200 ] || { echo "health check failed: $code" >&2; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' https://stats.karaktermedia.com/v1/summary)" = 401
